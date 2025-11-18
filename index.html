@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Formulario Directivos - 7°1°</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+    <header>
+        <h1>Formulario para Directivos</h1>
+        <p>Registro de cargos directivos (Director/a, Secretario/a, etc.) — Proyecto 7°1°</p>
+    </header>
+
+    <main>
+        <section class="card">
+            <h2>Ingreso de datos</h2>
+            <form id="formDirectivos" novalidate>
+                <div class="grid">
+                    <div class="field">
+                        <label for="nombre">Nombre y Apellido <span class="required">*</span></label>
+                        <input type="text" id="nombre" name="nombre" placeholder="Ej: Ana Pérez" required />
+                        <small class="error" id="error-nombre"></small>
+                    </div>
+
+                    <div class="field">
+                        <label for="cargo">Cargo <span class="required">*</span></label>
+                        <select id="cargo" name="cargo" required>
+                            <option value="">Seleccione...</option>
+                            <option>Director</option>
+                            <option>Directora</option>
+                            <option>Vicedirector</option>
+                            <option>Vicedirectora</option>
+                            <option>Secretario</option>
+                            <option>Secretaria</option>
+                            <option>Inspector</option>
+                            <option>Inspectora</option>
+                            <option>Portero</option>
+                            <option>Portera</option>
+                            <option>Otro</option>
+                        </select>
+                        <small class="error" id="error-cargo"></small>
+                    </div>
+
+                    <div class="field">
+                        <label for="email">Correo institucional <span class="required">*</span></label>
+                        <input type="email" id="email" name="email" placeholder="ejemplo@escuela.edu.ar" required />
+                        <small class="error" id="error-email"></small>
+                    </div>
+
+                    <div class="field">
+                        <label for="telefono">Teléfono</label>
+                        <input type="tel" id="telefono" name="telefono" placeholder="(0297) 1234567" />
+                        <small class="error" id="error-telefono"></small>
+                    </div>
+                <div class="field">
+                <label for="observaciones">Observaciones</label>
+                <textarea id="observaciones" name="observaciones" rows="3" placeholder="Comentarios, horarios, disponibilidad..."></textarea>
+
+                <div class="actions">
+                    <button type="submit" class="btn primary">Guardar</button>
+                    <button type="reset" class="btn neutral">Borrar</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2>Directivos registrados</h2>
+            <div id="listaContainer">
+                <p class="muted">No hay registros aún.</p>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>Proyecto 7°1° - Desarrollo IV - 2025</p>
+    </footer>
+
+    <script>
+    // ---------- Funcionalidad JavaScript ----------
+    (function () {
+        // Elementos
+        const form = document.getElementById('formDirectivos');
+        const listaContainer = document.getElementById('listaContainer');
+        const exportBtn = document.getElementById('exportCsv');
+
+        // Storage key
+        const STORAGE_KEY = 'directivos_7_1';
+
+        // Estado para edición
+        let editId = null;
+
+        // Utilidades
+        function uid() {
+            return Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+        }
+
+        function getStored() {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            try {
+                return raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                console.error('Error parseando localStorage', e);
+                return [];
+            }
+        }
+
+        function setStored(arr) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+        }
+
+        // Validaciones simples
+        function validateForm(data) {
+            const errors = {};
+            if (!data.nombre || data.nombre.trim().length < 3) errors.nombre = 'Ingrese nombre y apellido (mín. 3 caracteres).';
+            if (!data.cargo) errors.cargo = 'Seleccione un cargo.';
+            if (!data.email) errors.email = 'Ingrese un correo.';
+            else {
+                // regex simple para email
+                const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                if (!re.test(data.email)) errors.email = 'Correo inválido.';
+            }
+            return errors;
+        }
+
+        function showErrors(errors) {
+            // limpiar
+            ['nombre','cargo','email','telefono'].forEach(id => {
+                const el = document.getElementById('error-' + id);
+                if (el) el.textContent = '';
+            });
+
+            Object.keys(errors).forEach(k => {
+                const el = document.getElementById('error-' + k);
+                if (el) el.textContent = errors[k];
+            });
+        }
+
+        // Render lista
+        function renderList() {
+            const items = getStored();
+            if (!items.length) {
+                listaContainer.innerHTML = '<p class="muted">No hay registros aún.</p>';
+                return;
+            }
+
+            const table = document.createElement('table');
+            table.className = 'table';
+            const thead = document.createElement('thead');
+            thead.innerHTML = '<tr><th>Nombre</th><th>Cargo</th><th>Email</th><th>Teléfono</th><th>Observaciones</th><th>Acciones</th></tr>';
+            table.appendChild(thead);
+
+            const tbody = document.createElement('tbody');
+            items.forEach(item => {
+                const tr = document.createElement('tr');
+
+                tr.innerHTML = `
+                    <td>${escapeHtml(item.nombre)}</td>
+                    <td>${escapeHtml(item.cargo)}</td>
+                    <td><a href="mailto:${encodeURIComponent(item.email)}">${escapeHtml(item.email)}</a></td>
+                    <td>${escapeHtml(item.telefono || '')}</td>
+                    <td>${escapeHtml(item.observaciones || '')}</td>
+                    <td class="actions-td">
+                        <button class="btn small" data-action="edit" data-id="${item.id}">Editar</button>
+                        <button class="btn small danger" data-action="delete" data-id="${item.id}">Eliminar</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+            table.appendChild(tbody);
+            listaContainer.innerHTML = '';
+            listaContainer.appendChild(table);
+        }
+
+        // Escape simple para evitar inyección en HTML (no es sustituto de sanitización server)
+        function escapeHtml(text) {
+            if (!text && text !== 0) return '';
+            return String(text)
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#039;');
+        }
+
+        // Submit
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            const data = {
+                nombre: form.nombre.value.trim(),
+                cargo: form.cargo.value,
+                email: form.email.value.trim(),
+                telefono: form.telefono.value.trim(),
+                observaciones: form.observaciones.value.trim()
+            };
+
+            const errors = validateForm(data);
+            showErrors(errors);
+            if (Object.keys(errors).length) return;
+
+            const items = getStored();
+
+            if (editId) {
+                // editar existente
+                const idx = items.findIndex(it => it.id === editId);
+                if (idx !== -1) {
+                    items[idx] = { ...items[idx], ...data, updatedAt: new Date().toISOString() };
+                    setStored(items);
+                    editId = null;
+                }
+            } else {
+                // nuevo registro
+                const newItem = {
+                    id: uid(),
+                    createdAt: new Date().toISOString(),
+                    ...data
+                };
+                items.push(newItem);
+                setStored(items);
+            }
+
+            form.reset();
+            renderList();
+        });
+
+        // Reset -> limpiar errores y cancelar edición
+        form.addEventListener('reset', function () {
+            showErrors({});
+            editId = null;
+        });
+
+        // Clicks en la lista (delegación)
+        listaContainer.addEventListener('click', function (e) {
+            const btn = e.target.closest('button');
+            if (!btn) return;
+            const action = btn.dataset.action;
+            const id = btn.dataset.id;
+            if (action === 'delete') {
+                if (!confirm('¿Eliminar este registro?')) return;
+                const items = getStored().filter(it => it.id !== id);
+                setStored(items);
+                renderList();
+            } else if (action === 'edit') {
+                const items = getStored();
+                const item = items.find(it => it.id === id);
+                if (!item) return;
+                // cargar en el form
+                form.nombre.value = item.nombre || '';
+                form.cargo.value = item.cargo || '';
+                form.email.value = item.email || '';
+                form.telefono.value = item.telefono || '';
+                form.observaciones.value = item.observaciones || '';
+                editId = id;
+                // scrollear al form
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        });
+
+        // Export CSV
+        exportBtn.addEventListener('click', function () {
+            const items = getStored();
+            if (!items.length) {
+                alert('No hay registros para exportar.');
+                return;
+            }
+
+            const headers = ['Nombre', 'Cargo', 'Email', 'Telefono', 'Observaciones', 'Creado'];
+            const rows = items.map(it => [
+                it.nombre,
+                it.cargo,
+                it.email,
+                it.telefono || '',
+                it.observaciones || '',
+                it.createdAt || ''
+            ]);
+
+            const csv = [headers, ...rows].map(r => r.map(cell => `"${String(cell).replaceAll('"', '""')}"`).join(',')).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'directivos_7-1.csv';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        });
+
+        // Render inicial
+        renderList();
+
+        // Small accessibility: focus first input on load
+        window.addEventListener('load', () => {
+            document.getElementById('nombre').focus();
+        });
+    })();
+    </script>
+</body>
+</html>
